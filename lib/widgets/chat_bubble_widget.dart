@@ -71,7 +71,7 @@ class _ChatBubbleWidgetState extends State<ChatBubbleWidget>
               ),
               const SizedBox(width: 10),
               const Text(
-                'TAKSU AR (GEMINI AI)',
+                'TAKSU AR KNOWLEDGE',
                 style: TextStyle(
                   color: AppTheme.primaryColor,
                   fontSize: 12,
@@ -91,7 +91,10 @@ class _ChatBubbleWidgetState extends State<ChatBubbleWidget>
             ],
           ),
           const SizedBox(height: 10),
-          Divider(color: AppTheme.primaryColor.withValues(alpha: 0.15), height: 1),
+          Divider(
+            color: AppTheme.primaryColor.withValues(alpha: 0.15),
+            height: 1,
+          ),
           const SizedBox(height: 10),
           // Content
           widget.isThinking ? _buildThinkingContent() : _buildResponseContent(),

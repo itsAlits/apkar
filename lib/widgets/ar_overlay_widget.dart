@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../screens/ar_screen.dart';
@@ -121,10 +122,7 @@ class AROverlayWidget extends StatelessWidget {
                     ),
                   ),
                 ),
-                Text(
-                  mask?.emoji ?? '🎭',
-                  style: const TextStyle(fontSize: 36),
-                ),
+                Text(mask?.emoji ?? '🎭', style: const TextStyle(fontSize: 36)),
               ],
             ),
           ),
@@ -164,7 +162,9 @@ class AROverlayWidget extends StatelessWidget {
                         builder: (context, _) => CustomPaint(
                           size: Size(modelAreaWidth, 24),
                           painter: HorizontalLinePainter(
-                            color: AppTheme.primaryColor.withValues(alpha: 0.4 * pulseAnimation.value),
+                            color: AppTheme.primaryColor.withValues(
+                              alpha: 0.4 * pulseAnimation.value,
+                            ),
                           ),
                         ),
                       ),
@@ -174,6 +174,11 @@ class AROverlayWidget extends StatelessWidget {
                     Expanded(
                       child: mask != null && mask!.hasModel3D
                           ? _build3DModelViewer(mask!)
+                          : mask != null && mask!.hasImage
+                          ? ClipRRect(
+                              borderRadius: BorderRadius.circular(20),
+                              child: MaskPhoto(mask: mask!),
+                            )
                           : Transform(
                               transform: Matrix4.identity()
                                 ..setEntry(3, 2, 0.001)
@@ -232,10 +237,7 @@ class AROverlayWidget extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text(
-              m?.emoji ?? '🎭',
-              style: const TextStyle(fontSize: 100),
-            ),
+            Text(m?.emoji ?? '🎭', style: const TextStyle(fontSize: 100)),
             const SizedBox(height: 12),
             Text(
               m?.name ?? 'Topeng Bali',
@@ -266,14 +268,20 @@ class AROverlayWidget extends StatelessWidget {
           color: AppTheme.surfaceColor,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: AppTheme.primaryColor.withValues(alpha: 0.3 * pulseAnimation.value),
+            color: AppTheme.primaryColor.withValues(
+              alpha: 0.3 * pulseAnimation.value,
+            ),
           ),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(
-              mask?.hasModel3D == true ? Icons.view_in_ar : Icons.emoji_emotions_outlined,
+              mask?.hasModel3D == true
+                  ? Icons.view_in_ar
+                  : (mask?.hasImage == true
+                        ? Icons.photo_outlined
+                        : Icons.emoji_emotions_outlined),
               color: AppTheme.primaryColor,
               size: 13,
             ),
@@ -503,8 +511,6 @@ class BalineseCornerPainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-
-
 class BalineseMandalaOverlayPainter extends CustomPainter {
   final Color color;
   final double strokeWidth;
@@ -554,14 +560,19 @@ class HorizontalLinePainter extends CustomPainter {
       ..style = PaintingStyle.stroke;
 
     final centerY = size.height / 2;
-    canvas.drawLine(Offset(20, centerY), Offset(size.width - 20, centerY), paint);
-    canvas.drawCircle(Offset(size.width / 2, centerY), 3, paint..style = PaintingStyle.fill);
+    canvas.drawLine(
+      Offset(20, centerY),
+      Offset(size.width - 20, centerY),
+      paint,
+    );
+    canvas.drawCircle(
+      Offset(size.width / 2, centerY),
+      3,
+      paint..style = PaintingStyle.fill,
+    );
   }
 
   @override
   bool shouldRepaint(covariant HorizontalLinePainter oldDelegate) =>
       oldDelegate.color != color;
 }
-
-
-

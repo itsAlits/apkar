@@ -7,8 +7,9 @@ import 'package:permission_handler/permission_handler.dart';
 
 import '../theme/app_theme.dart';
 import '../models/balinese_mask.dart';
-import '../services/gemini_service.dart';
+import '../services/openai_service.dart';
 import '../services/speech_service.dart';
+import '../research/research_logger.dart';
 import '../widgets/ar_overlay_widget.dart';
 import '../widgets/chat_bubble_widget.dart';
 
@@ -17,7 +18,10 @@ enum ARState { scanning, detected, listening, thinking, responding }
 class ARScreen extends StatefulWidget {
   final BalineseMask? initialMask;
 
-  const ARScreen({super.key, this.initialMask});
+  /// Dibuka dari alur penelitian: tampilkan banner sesi + tombol Selesai.
+  final bool studyMode;
+
+  const ARScreen({super.key, this.initialMask, this.studyMode = false});
 
   @override
   State<ARScreen> createState() => _ARScreenState();
@@ -37,7 +41,7 @@ class _ARScreenState extends State<ARScreen> with TickerProviderStateMixin {
   CameraController? _cameraController;
   bool _isCameraReady = false;
 
-  final GeminiService _geminiService = GeminiService();
+  final OpenAIService _aiService = OpenAIService();
   final SpeechService _speechService = SpeechService();
 
   late BalineseMask _currentMask;
@@ -56,6 +60,19 @@ class _ARScreenState extends State<ARScreen> with TickerProviderStateMixin {
   Timer? _detectionTimer;
   final List<Map<String, String>> _chatHistory = [];
 
+  // ── Pencatatan penelitian ──
+  final ResearchLogger _logger = ResearchLogger.instance;
+  DateTime? _listenStartedAt;
+  bool _isSpeaking = false;
+  bool _ttsInterrupted = false;
+  bool _lastResponseFailed = false;
+
+  /// Bertambah setiap kali suara baru dimulai; pemutaran lama yang tokennya
+  /// sudah tidak berlaku dianggap diinterupsi.
+  int _speechToken = 0;
+  Timer? _studyClock;
+  final DateTime _openedAt = DateTime.now();
+
   @override
   void initState() {
     super.initState();
@@ -63,6 +80,11 @@ class _ARScreenState extends State<ARScreen> with TickerProviderStateMixin {
     _initAnimations();
     _initCameraAndPermissions();
     _simulateARDetection();
+    if (widget.studyMode) {
+      _studyClock = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (mounted) setState(() {});
+      });
+    }
   }
 
   void _initAnimations() {
@@ -129,12 +151,24 @@ class _ARScreenState extends State<ARScreen> with TickerProviderStateMixin {
     _detectionTimer = Timer(const Duration(seconds: 3), () {
       if (mounted) {
         setState(() => _arState = ARState.detected);
+        _logger.log('mask_view', {'mask': _currentMask.id});
       }
     });
   }
 
+  /// Hentikan suara AI yang sedang diputar dan tandai sebagai diinterupsi.
+  Future<void> _interruptSpeech() async {
+    if (!_isSpeaking) return;
+    _ttsInterrupted = true;
+    await _speechService.stopSpeaking();
+  }
+
   Future<void> _startListening() async {
     if (_arState != ARState.detected && _arState != ARState.responding) return;
+
+    await _interruptSpeech();
+    _listenStartedAt = DateTime.now();
+    _logger.log('listen_start', {'mask': _currentMask.id});
 
     setState(() {
       _arState = ARState.listening;
@@ -142,97 +176,185 @@ class _ARScreenState extends State<ARScreen> with TickerProviderStateMixin {
       _userQuestion = '';
     });
 
-    await _speechService.startListening(
+    final available = await _speechService.startListening(
       (text) {
-        setState(() => _userQuestion = text);
+        if (mounted) setState(() => _userQuestion = text);
       },
       onDone: () {
         _stopListeningAndQuery();
       },
     );
+    if (!available && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Mikrofon tidak dapat digunakan. Izinkan akses mikrofon dan pastikan '
+            'layanan pengenalan suara Google aktif.',
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _stopListeningAndQuery() async {
+    // Bisa dipanggil dua kali (hasil akhir STT + tombol stop) → abaikan yang kedua.
+    if (_arState != ARState.listening) return;
+    setState(() {
+      _isListening = false;
+      _arState = ARState.thinking;
+    });
+    await _speechService.stopListening();
+
+    final question = _userQuestion.trim();
+    _logger.log('listen_end', {
+      'mask': _currentMask.id,
+      'durationMs': _listenStartedAt == null
+          ? null
+          : DateTime.now().difference(_listenStartedAt!).inMilliseconds,
+      'empty': question.isEmpty,
+    });
+
+    if (question.isEmpty) {
+      if (mounted) setState(() => _arState = ARState.detected);
+      return;
+    }
+    await _ask(question, source: 'voice');
   }
 
   Future<void> _sendDirectQuery(String question) async {
+    await _interruptSpeech();
     setState(() {
       _userQuestion = question;
       _arState = ARState.thinking;
       _isListening = false;
     });
+    await _ask(question, source: 'chip');
+  }
 
+  /// Kirim pertanyaan ke AI lalu sampaikan umpan balik sesuai kondisi penelitian.
+  Future<void> _ask(String question, {required String source}) async {
+    final usesVoice = _logger.usesVoice;
+    final showsText = _logger.showsText;
+    final mask = _currentMask;
+    _logger.log('question', {
+      'mask': mask.id,
+      'source': source,
+      'text': question,
+      'words': question.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).length,
+    });
     _chatHistory.add({'role': 'user', 'text': question});
 
+    final requestedAt = DateTime.now();
+    String response;
+    bool failed = false;
     try {
-      final response = await _geminiService.askQuestion(
+      response = await _aiService.askQuestion(
         question,
         _chatHistory,
-        activeMask: _currentMask,
+        activeMask: mask,
       );
-      if (!mounted) return;
-      setState(() {
-        _aiResponse = response;
-        _arState = ARState.responding;
-        _chatHistory.add({'role': 'ai', 'text': response});
-      });
-      await _speechService.speak(response);
     } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _aiResponse = 'Terjadi kendala saat menghubungkan ke AI: $e';
-        _arState = ARState.responding;
-      });
+      failed = true;
+      response = 'Maaf, tidak dapat terhubung ke AI. Pastikan OpenAI API Key sudah tersimpan di Pengaturan.';
     }
-  }
+    if (!mounted) return;
 
-  Future<void> _stopListeningAndQuery() async {
-    await _speechService.stopListening();
+    _logger.log('ai_response', {
+      'mask': mask.id,
+      'latencyMs': DateTime.now().difference(requestedAt).inMilliseconds,
+      'chars': response.length,
+      'words': response.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).length,
+      'error': failed,
+      'voice': usesVoice && !failed,
+      'text': showsText && !failed,
+    });
+
     setState(() {
-      _isListening = false;
-      _arState = ARState.thinking;
+      _aiResponse = response;
+      _lastResponseFailed = failed;
+      _arState = ARState.responding;
+      if (!failed) _chatHistory.add({'role': 'ai', 'text': response});
     });
 
-    if (_userQuestion.trim().isEmpty) {
-      setState(() => _arState = ARState.detected);
-      return;
-    }
-
-    _chatHistory.add({'role': 'user', 'text': _userQuestion});
-
-    try {
-      final response = await _geminiService.askQuestion(
-        _userQuestion,
-        _chatHistory,
-        activeMask: _currentMask,
-      );
-      if (!mounted) return;
-      setState(() {
-        _aiResponse = response;
-        _arState = ARState.responding;
-        _chatHistory.add({'role': 'ai', 'text': response});
-      });
-      await _speechService.speak(response);
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _aiResponse =
-            'Maaf, tidak dapat terhubung ke AI. Pastikan Gemini API Key sudah tersimpan di Pengaturan.';
-        _arState = ARState.responding;
-      });
-    }
-
-    Future.delayed(const Duration(seconds: 10), () {
-      if (mounted && _arState == ARState.responding) {
-        setState(() => _arState = ARState.detected);
-      }
-    });
+    if (!usesVoice || failed) return;
+    await _speak(response, mask: mask, replay: false);
   }
 
-  void _switchMask(BalineseMask newMask) {
+  /// Bacakan [text] dan catat durasi serta apakah pemutaran diinterupsi.
+  Future<void> _speak(
+    String text, {
+    required BalineseMask mask,
+    required bool replay,
+  }) async {
+    final token = ++_speechToken;
+    _isSpeaking = true;
+    _ttsInterrupted = false;
+    final speakStart = DateTime.now();
+    _logger.log('tts_start', {'mask': mask.id, 'replay': replay});
+    if (mounted) setState(() {});
+    await _speechService.speak(text);
+    final superseded = token != _speechToken;
+    _logger.log('tts_end', {
+      'mask': mask.id,
+      'replay': replay,
+      'durationMs': DateTime.now().difference(speakStart).inMilliseconds,
+      'completed': !superseded && !_ttsInterrupted,
+    });
+    if (superseded) return;
+    _isSpeaking = false;
+    if (mounted) setState(() {});
+  }
+
+  bool get _canReplay =>
+      _logger.usesVoice &&
+      _arState == ARState.responding &&
+      _aiResponse.isNotEmpty &&
+      !_lastResponseFailed;
+
+  /// Putar ulang jawaban suara terakhir (Subbab 3.3.7 B); dicatat di log.
+  Future<void> _replayAnswer() async {
+    if (!_canReplay) return;
+    final mask = _currentMask;
+    _logger.log('tts_replay', {'mask': mask.id, 'wasSpeaking': _isSpeaking});
+    if (_isSpeaking) _ttsInterrupted = true;
+    await _speak(_aiResponse, mask: mask, replay: true);
+  }
+
+  Future<void> _switchMask(BalineseMask newMask) async {
+    await _interruptSpeech();
     setState(() {
       _currentMask = newMask;
       _arState = ARState.detected;
       _aiResponse = '';
+      _lastResponseFailed = false;
       _userQuestion = '';
     });
+    _logger.log('mask_view', {'mask': newMask.id});
+  }
+
+  Future<void> _confirmFinishStudy() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.surfaceColor,
+        title: const Text('Selesaikan sesi AR?'),
+        content: const Text('Anda akan lanjut ke post-test dan kuesioner.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Belum'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Selesai'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true && mounted) {
+      await _interruptSpeech();
+      if (mounted) Navigator.pop(context);
+    }
   }
 
   @override
@@ -241,6 +363,8 @@ class _ARScreenState extends State<ARScreen> with TickerProviderStateMixin {
     _pulseController.dispose();
     _rotateController.dispose();
     _detectionTimer?.cancel();
+    _studyClock?.cancel();
+    if (_isSpeaking) _ttsInterrupted = true;
     _speechService.stopSpeaking();
     _speechService.dispose();
     _cameraController?.dispose();
@@ -249,6 +373,16 @@ class _ARScreenState extends State<ARScreen> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
+    return PopScope(
+      canPop: !widget.studyMode,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _confirmFinishStudy();
+      },
+      child: _buildScaffold(),
+    );
+  }
+
+  Widget _buildScaffold() {
     return Scaffold(
       backgroundColor: Colors.black,
       body: Stack(
@@ -261,8 +395,10 @@ class _ARScreenState extends State<ARScreen> with TickerProviderStateMixin {
                     child: FittedBox(
                       fit: BoxFit.cover,
                       child: SizedBox(
-                        width: _cameraController!.value.previewSize?.height ?? 1,
-                        height: _cameraController!.value.previewSize?.width ?? 1,
+                        width:
+                            _cameraController!.value.previewSize?.height ?? 1,
+                        height:
+                            _cameraController!.value.previewSize?.width ?? 1,
                         child: CameraPreview(_cameraController!),
                       ),
                     ),
@@ -272,8 +408,9 @@ class _ARScreenState extends State<ARScreen> with TickerProviderStateMixin {
             // Background Balinese gelap saat model sudah terdeteksi
             _buildDetectedBackground(),
 
-          // Interactive touch gesture for rotating the 3D Balinese Mask (only for fallback 2D)
-          if (_arState == ARState.scanning || !_currentMask.hasModel3D)
+          // Interactive touch gesture for rotating the 3D Balinese Mask (only for emoji fallback)
+          if (_arState == ARState.scanning ||
+              (!_currentMask.hasModel3D && !_currentMask.hasImage))
             GestureDetector(
               onPanUpdate: (details) {
                 setState(() {
@@ -307,6 +444,8 @@ class _ARScreenState extends State<ARScreen> with TickerProviderStateMixin {
 
           // Top Bar with Mask Selector
           _buildTopBar(),
+
+          if (widget.studyMode) _buildStudyBanner(),
 
           // Bottom Controls (Voice Mic + Cultural Preset Chips)
           _buildBottomControls(),
@@ -363,11 +502,7 @@ class _ARScreenState extends State<ARScreen> with TickerProviderStateMixin {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             GestureDetector(
-              onTap: () {
-                if (Navigator.canPop(context)) {
-                  Navigator.pop(context);
-                }
-              },
+              onTap: () => Navigator.maybePop(context),
               child: Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
@@ -385,10 +520,7 @@ class _ARScreenState extends State<ARScreen> with TickerProviderStateMixin {
               ),
             ),
             Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 14,
-                vertical: 7,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
               decoration: BoxDecoration(
                 color: AppTheme.surfaceColor,
                 borderRadius: BorderRadius.circular(16),
@@ -469,6 +601,61 @@ class _ARScreenState extends State<ARScreen> with TickerProviderStateMixin {
     );
   }
 
+  Widget _buildStudyBanner() {
+    final elapsed = DateTime.now().difference(_openedAt);
+    final mm = elapsed.inMinutes.toString().padLeft(2, '0');
+    final ss = (elapsed.inSeconds % 60).toString().padLeft(2, '0');
+    final questions = _chatHistory.where((m) => m['role'] == 'user').length;
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.only(top: 60),
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: Container(
+            padding: const EdgeInsets.only(left: 12, right: 4),
+            decoration: BoxDecoration(
+              color: AppTheme.surfaceColor,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: AppTheme.errorColor.withValues(alpha: 0.6),
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.fiber_manual_record,
+                  color: AppTheme.errorColor,
+                  size: 10,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  'Sesi studi · $mm:$ss · $questions pertanyaan',
+                  style: const TextStyle(
+                    color: Colors.white70,
+                    fontSize: 11,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
+                ),
+                TextButton(
+                  onPressed: _confirmFinishStudy,
+                  child: const Text(
+                    'Selesai',
+                    style: TextStyle(
+                      color: AppTheme.primaryColor,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildBottomControls() {
     return Align(
       alignment: Alignment.bottomCenter,
@@ -491,7 +678,9 @@ class _ARScreenState extends State<ARScreen> with TickerProviderStateMixin {
                         child: ActionChip(
                           backgroundColor: AppTheme.surfaceColor,
                           side: BorderSide(
-                            color: AppTheme.primaryColor.withValues(alpha: 0.35),
+                            color: AppTheme.primaryColor.withValues(
+                              alpha: 0.35,
+                            ),
                           ),
                           label: Text(
                             q,
@@ -578,14 +767,44 @@ class _ARScreenState extends State<ARScreen> with TickerProviderStateMixin {
                       ),
                     ),
 
+                  // Putar ulang jawaban suara terakhir
+                  if (_canReplay)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 20),
+                      child: Semantics(
+                        button: true,
+                        label: 'Putar ulang jawaban',
+                        child: GestureDetector(
+                          onTap: _replayAnswer,
+                          child: Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: AppTheme.surfaceColor,
+                              border: Border.all(
+                                color: AppTheme.primaryColor,
+                                width: 1.5,
+                              ),
+                            ),
+                            child: const Icon(
+                              Icons.replay,
+                              color: AppTheme.primaryColor,
+                              size: 20,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+
                   // Main Microphone Button (Solid Clean Yellow)
                   GestureDetector(
                     onTap: _arState == ARState.listening
                         ? _stopListeningAndQuery
                         : (_arState == ARState.detected ||
-                                _arState == ARState.responding)
-                            ? _startListening
-                            : null,
+                              _arState == ARState.responding)
+                        ? _startListening
+                        : null,
                     child: AnimatedBuilder(
                       animation: _pulseAnimation,
                       builder: (context, child) {
@@ -599,9 +818,9 @@ class _ARScreenState extends State<ARScreen> with TickerProviderStateMixin {
                             color: isActive
                                 ? AppTheme.errorColor
                                 : _arState == ARState.detected ||
-                                        _arState == ARState.responding
-                                    ? AppTheme.primaryColor
-                                    : AppTheme.surfaceElevated,
+                                      _arState == ARState.responding
+                                ? AppTheme.primaryColor
+                                : AppTheme.surfaceElevated,
                             border: Border.all(
                               color: isActive
                                   ? AppTheme.errorColor
@@ -614,9 +833,9 @@ class _ARScreenState extends State<ARScreen> with TickerProviderStateMixin {
                             color: isActive
                                 ? Colors.white
                                 : _arState == ARState.detected ||
-                                        _arState == ARState.responding
-                                    ? Colors.black
-                                    : Colors.white38,
+                                      _arState == ARState.responding
+                                ? Colors.black
+                                : Colors.white38,
                             size: 28,
                           ),
                         );
@@ -696,7 +915,13 @@ class _ARScreenState extends State<ARScreen> with TickerProviderStateMixin {
       right: 18,
       child: ChatBubbleWidget(
         isThinking: _arState == ARState.thinking,
-        message: _aiResponse,
+        // Kondisi suara: teks jawaban tidak ditampilkan; pesan galat sistem
+        // tetap ditampilkan agar responden tahu jawaban gagal disampaikan.
+        message: _logger.showsText || _lastResponseFailed
+            ? _aiResponse
+            : (_isSpeaking
+                  ? '🔊 Taksu AR sedang menjelaskan… dengarkan baik-baik.'
+                  : '🔊 Penjelasan selesai. Ketuk ⟳ untuk mendengar ulang atau mic untuk bertanya lagi.'),
         userQuestion: _userQuestion,
       ),
     );
@@ -727,11 +952,11 @@ class _ARScreenState extends State<ARScreen> with TickerProviderStateMixin {
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                _userQuestion.isEmpty ? 'Mendengarkan suara Anda...' : _userQuestion,
+                _userQuestion.isEmpty
+                    ? 'Mendengarkan suara Anda...'
+                    : _userQuestion,
                 style: TextStyle(
-                  color: _userQuestion.isEmpty
-                      ? Colors.white38
-                      : Colors.white,
+                  color: _userQuestion.isEmpty ? Colors.white38 : Colors.white,
                   fontSize: 12.5,
                   fontWeight: FontWeight.w500,
                   fontStyle: _userQuestion.isEmpty
@@ -762,6 +987,7 @@ class _ARScreenState extends State<ARScreen> with TickerProviderStateMixin {
   }
 
   void _showChatHistory() {
+    _logger.log('history_open', {'mask': _currentMask.id});
     showModalBottomSheet(
       context: context,
       backgroundColor: AppTheme.surfaceColor,
@@ -828,7 +1054,9 @@ class _ARScreenState extends State<ARScreen> with TickerProviderStateMixin {
                           ),
                         ),
                         child: Text(
-                          item['text'] ?? '',
+                          (!isUser && !_logger.showsText)
+                              ? '🔊 (jawaban suara)'
+                              : item['text'] ?? '',
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 12.5,

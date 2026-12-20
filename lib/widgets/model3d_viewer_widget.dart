@@ -55,7 +55,10 @@ class Model3DViewerWidget extends StatelessWidget {
               bottom: 10,
               left: 12,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
                 decoration: BoxDecoration(
                   color: Colors.black.withValues(alpha: 0.65),
                   borderRadius: BorderRadius.circular(10),
@@ -69,13 +72,19 @@ class Model3DViewerWidget extends StatelessWidget {
                     Icon(
                       mask.hasModel3D
                           ? Icons.view_in_ar
-                          : Icons.image_not_supported_outlined,
+                          : (mask.hasImage
+                                ? Icons.photo_outlined
+                                : Icons.image_not_supported_outlined),
                       color: AppTheme.primaryColor,
                       size: 12,
                     ),
                     const SizedBox(width: 5),
                     Text(
-                      mask.hasModel3D ? 'Model 3D · Putar & Zoom' : 'Preview 2D · Model 3D segera',
+                      mask.hasModel3D
+                          ? 'Model 3D · Putar & Zoom'
+                          : (mask.hasImage
+                                ? 'Foto topeng'
+                                : 'Preview 2D · Model 3D segera'),
                       style: const TextStyle(
                         color: Colors.white70,
                         fontSize: 10,
@@ -92,15 +101,19 @@ class Model3DViewerWidget extends StatelessWidget {
   }
 
   Widget _buildFallbackView() {
+    if (mask.hasImage) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: MaskPhoto(mask: mask),
+      );
+    }
     return Container(
       width: double.infinity,
       height: height,
       decoration: BoxDecoration(
         color: const Color(0xFF0D0F14),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: AppTheme.primaryColor.withValues(alpha: 0.2),
-        ),
+        border: Border.all(color: AppTheme.primaryColor.withValues(alpha: 0.2)),
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -132,14 +145,24 @@ class Model3DCompactViewer extends StatelessWidget {
   final BalineseMask mask;
   final double size;
 
-  const Model3DCompactViewer({
-    super.key,
-    required this.mask,
-    this.size = 80,
-  });
+  const Model3DCompactViewer({super.key, required this.mask, this.size = 80});
 
   @override
   Widget build(BuildContext context) {
+    if (!mask.hasModel3D && mask.hasImage) {
+      return Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(color: AppTheme.primaryColor, width: 2),
+        ),
+        child: ClipOval(
+          child: MaskPhoto(mask: mask, fit: BoxFit.cover),
+        ),
+      );
+    }
+
     if (!mask.hasModel3D) {
       // Fallback: emoji dengan background circle
       return Container(
@@ -184,6 +207,36 @@ class Model3DCompactViewer extends StatelessWidget {
           disableZoom: true,
           backgroundColor: const Color(0xFF0D0F14),
           exposure: 1.0,
+        ),
+      ),
+    );
+  }
+}
+
+/// Foto topeng dari assets/images/. Ditampilkan utuh (BoxFit.contain) di atas
+/// latar gelap agar foto beresolusi kecil tidak diperbesar berlebihan
+/// sehingga tetap tajam. Jika file gagal dimuat, kembali ke emoji.
+class MaskPhoto extends StatelessWidget {
+  final BalineseMask mask;
+  final BoxFit fit;
+
+  const MaskPhoto({super.key, required this.mask, this.fit = BoxFit.contain});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: const Color(0xFF0D0F14),
+      alignment: Alignment.center,
+      child: Image.asset(
+        mask.imageAssetPath,
+        fit: fit,
+        width: fit == BoxFit.cover ? double.infinity : null,
+        height: fit == BoxFit.cover ? double.infinity : null,
+        filterQuality: FilterQuality.medium,
+        gaplessPlayback: true,
+        semanticLabel: mask.name,
+        errorBuilder: (_, _, _) => Center(
+          child: Text(mask.emoji, style: const TextStyle(fontSize: 40)),
         ),
       ),
     );

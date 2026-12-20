@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../theme/app_theme.dart';
-import '../services/gemini_service.dart';
+import '../services/openai_service.dart';
+import '../research/research_dashboard_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -13,7 +13,7 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   final TextEditingController _apiKeyController = TextEditingController();
-  final GeminiService _geminiService = GeminiService();
+  final OpenAIService _aiService = OpenAIService();
   bool _obscureKey = true;
   bool _isSaving = false;
   bool _isTesting = false;
@@ -27,8 +27,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _loadApiKey() async {
-    final prefs = await SharedPreferences.getInstance();
-    final key = prefs.getString('gemini_api_key') ?? '';
+    final key = await _aiService.getApiKey();
     setState(() {
       _apiKeyController.text = key;
     });
@@ -40,11 +39,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _statusMessage = '';
     });
 
-    await _geminiService.saveApiKey(_apiKeyController.text.trim());
+    await _aiService.saveApiKey(_apiKeyController.text.trim());
 
     setState(() {
       _isSaving = false;
-      _statusMessage = 'Gemini API key berhasil disimpan!';
+      _statusMessage = 'OpenAI API key berhasil disimpan!';
       _statusIsError = false;
     });
   }
@@ -60,14 +59,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     setState(() {
       _isTesting = true;
-      _statusMessage = 'Menghubungkan ke Gemini AI...';
+      _statusMessage = 'Menghubungkan ke OpenAI...';
       _statusIsError = false;
     });
 
-    await _geminiService.saveApiKey(_apiKeyController.text.trim());
+    await _aiService.saveApiKey(_apiKeyController.text.trim());
 
     try {
-      final response = await _geminiService.askQuestion(
+      final response = await _aiService.askQuestion(
         'Sapa saya dengan "Om Swastyastu" dan jelaskan makna Taksu Bali dalam 1 kalimat pendek.',
         [],
       );
@@ -130,7 +129,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const SizedBox(height: 8),
-            _buildSectionHeader('Konfigurasi Gemini AI'),
+            _buildSectionHeader('Mode Penelitian'),
+            const SizedBox(height: 14),
+            _buildResearchCard(),
+            const SizedBox(height: 30),
+            _buildSectionHeader('Konfigurasi OpenAI'),
             const SizedBox(height: 14),
             _buildInfoCard(),
             const SizedBox(height: 18),
@@ -157,7 +160,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             _buildInfoTile(
               Icons.psychology,
               'AI Model',
-              'Google Gemini 2.0 Flash (Kurator Budaya Bali)',
+              'OpenAI ${OpenAIService.model} (Kurator Budaya Bali)',
             ),
             _buildInfoTile(
               Icons.mic,
@@ -170,18 +173,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
               'Text-to-Speech (Membacakan filosofi)',
             ),
             const SizedBox(height: 30),
-            _buildSectionHeader('Cara Mendapatkan Gemini API Key'),
+            _buildSectionHeader('Cara Mendapatkan OpenAI API Key'),
             const SizedBox(height: 12),
             _buildStepCard(
               '1',
-              'Kunjungi Google AI Studio',
-              'Buka website aistudio.google.com melalui browser',
+              'Kunjungi OpenAI Platform',
+              'Buka platform.openai.com dan login, lalu isi saldo/kredit di menu Billing',
             ),
             const SizedBox(height: 8),
             _buildStepCard(
               '2',
-              'Buat API Key Gratis',
-              'Login akun Google, klik "Get API Key" lalu Create Key',
+              'Buat API Key',
+              'Buka menu API keys, klik "Create new secret key"',
             ),
             const SizedBox(height: 8),
             _buildStepCard(
@@ -207,6 +210,48 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  Widget _buildResearchCard() {
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const ResearchDashboardScreen()),
+      ),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppTheme.primaryColor.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppTheme.primaryColor.withValues(alpha: 0.5)),
+        ),
+        child: const Row(
+          children: [
+            Icon(Icons.science_outlined, color: AppTheme.primaryColor, size: 26),
+            SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Data Penelitian',
+                    style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold),
+                  ),
+                  SizedBox(height: 4),
+                  Text(
+                    'Sesi responden (teks vs suara): pre/post-test, skala Paas, UES-SF, '
+                    'manipulation check, log interaksi, dan ekspor CSV.',
+                    style: TextStyle(color: Colors.white60, fontSize: 12, height: 1.4),
+                  ),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_right, color: AppTheme.primaryColor),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildInfoCard() {
     return Container(
       padding: const EdgeInsets.all(16),
@@ -221,7 +266,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           SizedBox(width: 12),
           Expanded(
             child: Text(
-              'Masukkan Gemini API Key untuk respon AI tanpa batas seputar budaya Bali. Kunci disimpan aman secara lokal di perangkat Anda.',
+              'Masukkan OpenAI API Key untuk respon AI seputar budaya Bali. Kunci disimpan aman secara lokal di perangkat Anda.',
               style: TextStyle(
                 color: Colors.white70,
                 fontSize: 13,
@@ -239,7 +284,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text(
-          'GEMINI API KEY',
+          'OPENAI API KEY',
           style: TextStyle(
             color: Colors.white54,
             fontSize: 10,
@@ -264,7 +309,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               letterSpacing: 1,
             ),
             decoration: InputDecoration(
-              hintText: 'AIzaSy...',
+              hintText: 'sk-...',
               hintStyle: const TextStyle(color: Colors.white24, fontSize: 14),
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: 16,

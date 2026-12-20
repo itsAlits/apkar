@@ -1,0 +1,417 @@
+================================================================================
+          RINGKASAN APLIKASI & DRAF HASIL PENELITIAN (DATA DUMMY)
+                  Bahan Presentasi Ujian Kelayakan Tesis
+================================================================================
+
+JUDUL
+  Evaluasi Pengaruh Modalitas Umpan Balik Suara pada Conversational
+  Augmented Reality terhadap Cognitive Load dan User Engagement dalam
+  Eksplorasi Topeng Bali
+
+PROGRAM STUDI : Magister Informatika, FMIPA Universitas Udayana (2026)
+METODE        : Design Science Research Methodology (DSRM)
+PROTOTIPE     : "Taksu AR: Topeng Bali" – aplikasi Android (Flutter)
+
+!! PERHATIAN !!
+  Semua angka hasil pada BAGIAN C dan file "data_dummy_penelitian.csv"
+  adalah DATA DUMMY (simulasi acak, seed 2026) untuk keperluan presentasi
+  ujian kelayakan. Data ini BUKAN hasil pengambilan data dan tidak boleh
+  dilaporkan sebagai temuan penelitian.
+
+  Struktur dan desain mengikuti BAB III "Laporan Tesis.docx":
+  2 kelompok between-subjects (Teks vs Suara), n = 30 per kelompok,
+  skala usaha mental Paas (1–9), UES-SF (12 butir), pre-test/post-test,
+  gain score, uji-t / Mann-Whitney U, Cohen's d / r.
+
+
+################################################################################
+BAGIAN A. RINGKASAN PENELITIAN
+################################################################################
+
+A.1 Latar Belakang (ringkas)
+  - Topeng Bali memuat nilai artistik, historis, simbolis, sosial, dan
+    religius; Topeng Sidhakarya termasuk dalam daftar Warisan Budaya Takbenda
+    UNESCO (2015).
+  - Generasi muda makin kurang tertarik dan kurang memahami identitas serta
+    makna topeng (nama, karakter, fungsi, simbol, cerita, konteks).
+  - AR + agen percakapan (Conversational AR) memungkinkan eksplorasi objek 3D
+    sambil bertanya dalam bahasa alami.
+  - Celah penelitian: belum banyak studi yang MENGISOLASI modalitas umpan
+    balik (teks vs suara) sebagai variabel eksperimen dan mengukur
+    cognitive load, user engagement, dan cultural understanding bersamaan.
+  - Dasar teori: Cognitive Theory of Multimedia Learning (Mayer) –
+    kanal visual & auditori berkapasitas terbatas; suara dapat mengurangi
+    tuntutan visual, tetapi informasi suara bersifat SEMENTARA (transient
+    information effect) sehingga dapat membebani memori kerja.
+
+A.2 Rumusan Masalah
+  RM1. Bagaimana pengaruh modalitas umpan balik suara dibandingkan teks pada
+       Conversational AR terhadap cognitive load dan user engagement pengguna
+       dalam mengeksplorasi Topeng Bali?
+  RM2. Bagaimana pengaruh modalitas umpan balik suara dibandingkan teks
+       terhadap cultural understanding pengguna mengenai Topeng Bali?
+
+A.3 Hipotesis (dua arah)
+  ---------------------------------------------------------------------------
+  Variabel                H0                              H1
+  ---------------------------------------------------------------------------
+  Cognitive load          Tidak ada perbedaan signifikan  Ada perbedaan
+                          antara kelompok teks & suara    signifikan
+  User engagement         Tidak ada perbedaan signifikan  Ada perbedaan
+                                                          signifikan
+  Cultural understanding  Tidak ada perbedaan signifikan  Ada perbedaan
+  (gain score)            peningkatan pemahaman           signifikan
+  ---------------------------------------------------------------------------
+
+A.4 Variabel dan Instrumen
+  ---------------------------------------------------------------------------
+  Jenis        Variabel                 Instrumen
+  ---------------------------------------------------------------------------
+  Independen   Modalitas umpan balik    Kondisi eksperimen: Teks / Suara
+  Dependen     Cognitive load           Skala usaha mental Paas (1–9)
+               User engagement          UES-SF, 12 butir, Likert 1–5
+                                        (FA, PU [dibalik], AE, RW)
+               Cultural understanding   Pre-test & post-test pilihan ganda
+                                        -> gain = (post − pre)/(100 − pre)
+  Kontrol      Perangkat, materi, isi jawaban, durasi, lingkungan
+  Karakteristik Usia, pengalaman AR, pengalaman chatbot, skor pre-test
+  ---------------------------------------------------------------------------
+
+A.5 Desain Eksperimen
+  - Between-subjects pre-test–post-test; tiap responden hanya 1 kondisi.
+  - Sampel: G*Power (α = 0,05; power 0,80; d = 0,8; dua arah) -> minimal
+    52, ditambah ±15% -> target 60 responden (30 teks, 30 suara).
+  - Purposive sampling usia 18–25 tahun; penempatan kelompok dengan block
+    randomization (ukuran blok 4).
+  - Prosedur (55–75 menit): persetujuan -> demografi -> pre-test ->
+    penempatan kelompok -> latihan aplikasi -> eksplorasi 15–20 menit ->
+    skala Paas -> post-test -> UES-SF -> manipulation check.
+
+
+################################################################################
+BAGIAN B. GAMBARAN APLIKASI (SUDAH DISINKRONKAN DENGAN LAPORAN)
+################################################################################
+
+B.1 Teknologi
+  ---------------------------------------------------------------------------
+  Komponen            Teknologi                    Fungsi
+  ---------------------------------------------------------------------------
+  Framework           Flutter (Dart)               Aplikasi Android
+  Kamera              camera                       Pratinjau kamera tahap pemindaian
+  Model 3D            model_viewer_plus (.glb)     Menampilkan & memutar topeng
+  Speech-to-Text      speech_to_text               Pertanyaan lisan (id-ID)
+  Text-to-Speech      flutter_tts                  Umpan balik suara
+                                                   (id-ID, rate 0,9, pitch 1,0)
+  Agen percakapan     OpenAI GPT-4o mini           Jawaban berbasis basis
+                                                   pengetahuan topeng aktif
+                                                   (temp 0,7; maks 256 token)
+  Penyimpanan         shared_preferences           Sesi, log, daftar alokasi
+  ---------------------------------------------------------------------------
+
+B.2 Alur Kerja Sistem
+  Kamera (pemindaian) -> model 3D topeng -> pengguna bertanya (mikrofon /
+  pertanyaan cepat) -> Speech-to-Text -> instruksi sistem "Taksu AR" berisi
+  SELURUH atribut topeng aktif + aturan domain + batas 2–3 kalimat + riwayat
+  percakapan -> OpenAI -> jawaban teks -> pengendali modalitas:
+     Kondisi TEKS  : jawaban tampil di panel, tanpa suara
+     Kondisi SUARA : jawaban dibacakan TTS, teks disembunyikan, tombol ⟳
+                     putar ulang
+  -> setiap interaksi dicatat ke log.
+
+B.3 Modul Penelitian (urutan = Tabel 3.15 laporan)
+   1. Persetujuan & data responden (kode, usia 18–25, jenis kelamin,
+      pengalaman AR, pengalaman chatbot, pengetahuan awal, kriteria inklusi)
+   2. Pre-test 12 butir (urutan soal & opsi diacak)
+   3. Penempatan kelompok: BLOCK RANDOMIZATION blok 4 (2 teks + 2 suara),
+      dilakukan otomatis SETELAH pre-test (mode manual untuk pilot study)
+   4. Petunjuk tugas eksplorasi
+   5. Sesi eksplorasi AR (log otomatis)
+   6. Skala usaha mental PAAS (1–9)
+   7. Post-test 12 butir (diacak ulang)
+   8. UES-SF 12 butir
+   9. Manipulation check 5 butir (dicocokkan otomatis dengan log)
+  10. Ringkasan; dasbor menandai sesi yang perlakuannya tidak sesuai
+  Ekspor: "Salin CSV Ringkasan" (1 baris/responden) & "Salin CSV Log Event".
+
+B.4 Materi Topeng (6 karakter)
+  Barong Ket, Rangda, Sidhakarya (Sakral); Dalem Arsa Wijaya, Jauk Keras,
+  Penasar/Wijil (Bebalihan).
+
+B.5 Log Interaksi
+  ar_start/ar_end, mask_view, listen_start/listen_end, question, ai_response,
+  tts_start/tts_end, tts_replay, history_open -> durasi sesi, jumlah
+  pertanyaan, waktu respons, jeda berpikir, klarifikasi, input suara gagal,
+  putar ulang audio, kegagalan penyampaian jawaban, konsistensi log.
+
+B.6 Pengujian Otomatis (hasil NYATA)
+  13 unit/widget test lulus (flutter test): 2 kondisi, skor & gain, pembalikan
+  PU, manipulation check, indikator log + putar ulang, konsistensi log, block
+  randomization, kolom CSV, simpan-muat sesi, isi prompt AI, halaman Paas &
+  manipulation check.
+
+################################################################################
+BAGIAN C. DRAF BAB IV – HASIL DAN PEMBAHASAN (DATA DUMMY)
+################################################################################
+
+  Versi lengkap (dengan penomoran tabel/gambar resmi, Gambar 4.1–4.2, dan
+  BAB V) sudah ditulis di BAB IV–V "Laporan Tesis.docx". Nomor tabel di bawah
+  hanya penomoran ringkasan ini.
+
+4.1 HASIL DEMONSTRASI – PENGUJIAN FUNGSIONAL BLACK-BOX
+  ---------------------------------------------------------------------------
+  Kode  Fungsi yang diuji                          Teks      Suara
+  ---------------------------------------------------------------------------
+  F-01  Membuka aplikasi & izin kamera/mikrofon    Berhasil  Berhasil
+  F-02  Memilih Topeng Bali                        Berhasil  Berhasil
+  F-03  Menampilkan objek 3D pada tampilan AR      Berhasil  Berhasil
+  F-04  Menerima pertanyaan suara (STT)            Berhasil  Berhasil
+  F-05  Menerima pertanyaan cepat (chip)           Berhasil  Berhasil
+  F-06  Menghasilkan jawaban dari agen AI          Berhasil  Berhasil
+  F-07  Menampilkan jawaban sebagai teks           Berhasil  Tidak tampil
+                                                             (sesuai desain)
+  F-08  Memutar jawaban sebagai suara (TTS)        Tidak     Berhasil
+                                                   diputar
+                                                   (sesuai desain)
+  F-09  Mengganti topeng                           Berhasil  Berhasil
+  F-10  Mengakhiri sesi & menyimpan log            Berhasil  Berhasil
+  ---------------------------------------------------------------------------
+  Seluruh 10 skenario berjalan sesuai harapan pada kedua kondisi.
+
+4.2 HASIL EVALUASI FORMATIF
+  4.2.1 Think-Aloud & Task-Based Usability Testing (5 pengguna)
+    - 10 tugas × 5 pengguna = 50 percobaan; 46 berhasil tanpa bantuan.
+      Task success rate = 46/50 × 100% = 92%.
+    - Rata-rata waktu penyelesaian seluruh tugas: 6,8 menit.
+    - Temuan utama: (1) status "AI sedang berpikir" kurang jelas,
+      (2) panel jawaban menutupi sebagian objek 3D, (3) jawaban suara awal
+      terlalu panjang, (4) tombol ganti topeng sulit ditemukan.
+
+  4.2.2 Heuristic Evaluation (3 evaluator, 10 heuristik Nielsen)
+    ------------------------------------------------------------------------
+    No  Masalah                                   Heuristik          Severity
+    ------------------------------------------------------------------------
+    1   Tidak ada indikator status pemrosesan AI  Visibility status    3
+    2   Panel jawaban menutupi objek 3D           Minimalist design    3
+    3   Tidak ada tombol ulangi audio             User control         3
+    4   Ikon ganti topeng tidak berlabel          Recognition          2
+    5   Pesan galat koneksi terlalu teknis        Error recovery       2
+    6   Petunjuk awal belum tersedia              Help & docs          1
+    ------------------------------------------------------------------------
+    Masalah severity 3 diperbaiki sebelum eksperimen (indikator status,
+    panel transparan, tombol putar ulang, jawaban dibatasi 2–3 kalimat).
+
+  4.2.3 System Usability Scale (SUS, 5 pengguna)
+    Skor individu: 72,5; 77,5; 80,0; 85,0; 75,0
+    Rata-rata SUS = 78,0 -> kategori "Good" (> 68 = di atas rata-rata).
+
+  4.2.4 Pilot Study (6 responden, di luar sampel utama)
+    Seluruh prosedur dapat dijalankan; durasi eksplorasi rata-rata 17 menit;
+    2 butir soal direvisi karena terlalu mudah (p > 0,90).
+    -> Prototipe dinyatakan LAYAK masuk evaluasi sumatif.
+
+4.3 HASIL EVALUASI SUMATIF – EVALUASI TEKNIS
+  - Total pertanyaan selama eksperimen: 580 (Teks 279, Suara 301).
+  - Waktu respons rata-rata: Teks 2,51 dtk; Suara 3,01 dtk
+    (kondisi suara mencakup waktu mulai TTS).
+  - Kegagalan sistem: 11 kejadian (Teks 4, Suara 7) -> tingkat kesalahan
+    11/580 = 1,9%.
+
+4.4 HASIL EVALUASI SUMATIF – EKSPERIMEN
+  4.4.1 Responden & Manipulation Check
+    - 64 responden direkrut; 4 dikeluarkan (2 tidak menyelesaikan post-test,
+      1 audio gagal pada sebagian besar sesi, 1 menerima bantuan pihak lain).
+    - Dianalisis: 60 responden (Teks 30, Suara 30). Seluruh responden yang
+      dianalisis menjawab modalitas sesuai kondisinya (cocok dengan log).
+
+  Tabel 4.1 Karakteristik Responden (N = 60)
+  ---------------------------------------------------------------------------
+  Karakteristik                    Teks (n=30)    Suara (n=30)    Uji (p)
+  ---------------------------------------------------------------------------
+  Usia (Mean ± SD)                 21,6 ± 2,5     21,4 ± 2,7      t: 0,765
+  Laki-laki / Perempuan            13 / 17        17 / 13         χ²: 0,439
+  Pernah menggunakan AR            13             11              χ²: 0,792
+  Pernah menggunakan chatbot       28             26              χ²: 0,667
+  ---------------------------------------------------------------------------
+  Tidak ada perbedaan karakteristik yang signifikan (p > 0,05) -> kedua
+  kelompok setara.
+
+  Tabel 4.2 Reliabilitas UES-SF (Cronbach's alpha, N = 60)
+    FA = 0,621 | PU = 0,605 | AE = 0,675 | RW = 0,621 | Total = 0,868
+    Skala total reliabel (α > 0,70). Alpha subskala lebih rendah karena
+    hanya 3 butir per subskala sehingga analisis utama memakai skor total.
+
+  Tabel 4.3 Statistik Deskriptif
+  ---------------------------------------------------------------------------
+  Variabel                   Kelompok  n    Mean    SD     Min     Maks
+  ---------------------------------------------------------------------------
+  Cognitive load (Paas 1–9)  Teks      30   6,60   1,22    4,00    9,00
+                             Suara     30   5,67   1,21    4,00    8,00
+  UES-SF total (1–5)         Teks      30   3,56   0,45    2,83    4,42
+                             Suara     30   3,81   0,39    3,33    4,67
+    Focused Attention        Teks      30   3,42   0,52    2,33    4,33
+                             Suara     30   3,63   0,47    2,67    4,67
+    Perceived Usability      Teks      30   3,54   0,48    2,67    4,33
+                             Suara     30   3,82   0,49    3,00    5,00
+    Aesthetic Appeal         Teks      30   3,63   0,56    2,67    4,67
+                             Suara     30   3,98   0,43    3,33    5,00
+    Reward                   Teks      30   3,63   0,55    3,00    4,67
+                             Suara     30   3,79   0,49    3,00    5,00
+  Pre-test (0–100)           Teks      30  32,22  15,59    8,33   75,00
+                             Suara     30  29,44  14,47    8,33   58,33
+  Post-test (0–100)          Teks      30  67,78  13,79   41,67  100,00
+                             Suara     30  55,28  13,75   25,00   75,00
+  Gain score                 Teks      30   0,53   0,15    0,25    1,00
+                             Suara     30   0,37   0,13    0,17    0,70
+  ---------------------------------------------------------------------------
+
+  Tabel 4.4 Uji Asumsi
+  ---------------------------------------------------------------------------
+  Variabel         Shapiro-Wilk p        Levene        Uji yang digunakan
+                   Teks      Suara       F      p
+  ---------------------------------------------------------------------------
+  Pre-test         0,019     0,052       0,46   0,502  Mann-Whitney U
+  Cognitive load   0,079     0,010       0,01   0,940  Mann-Whitney U
+                                                       (skala ordinal)
+  UES-SF total     0,113     0,013       0,50   0,481  Mann-Whitney U
+  Gain score       0,173     0,376       0,12   0,726  Independent t-test
+  ---------------------------------------------------------------------------
+
+  Tabel 4.5 Uji Kesetaraan Awal (Pre-test)
+    Mann-Whitney U = 488,5; Z = 0,57; p = 0,568; r = 0,07
+    -> Pemahaman awal kedua kelompok SETARA, sehingga ANCOVA tidak
+       diperlukan.
+
+  Tabel 4.6 Hasil Uji Hipotesis (α = 0,05, dua arah)
+  ---------------------------------------------------------------------------
+  Variabel          Uji            Statistik           p        Efek
+  ---------------------------------------------------------------------------
+  Cognitive load    Mann-Whitney   U = 634,5; Z = 2,79  0,005   r = 0,36
+                                                                 (sedang)
+  User engagement   Mann-Whitney   U = 300,0; Z = −2,22 0,027   r = 0,29
+                                                                 (kecil)
+  Cultural          Independent    t(58) = 4,46         < 0,001 d = 1,15
+  understanding     t-test                                      (besar)
+  (gain)
+  ---------------------------------------------------------------------------
+  Median cognitive load: Teks 7,0 vs Suara 5,5
+  Median UES-SF        : Teks 3,54 vs Suara 3,75
+  Keputusan: H0 DITOLAK untuk ketiga variabel.
+
+  Tabel 4.7 Perbandingan Subskala UES-SF (independent t-test)
+  ---------------------------------------------------------------------------
+  Subskala              Teks   Suara   t(58)    p       d
+  ---------------------------------------------------------------------------
+  Focused Attention     3,42   3,63    −1,65    0,105   −0,43
+  Perceived Usability   3,54   3,82    −2,21    0,031   −0,57
+  Aesthetic Appeal      3,63   3,98    −2,67    0,010   −0,69
+  Reward                3,63   3,79    −1,16    0,249   −0,30
+  ---------------------------------------------------------------------------
+
+  Tabel 4.8 Uji-t Berpasangan Pre-test vs Post-test
+  ---------------------------------------------------------------------------
+  Kelompok   Pre     Post    t(29)    p         Gain   Kategori (Hake)
+  ---------------------------------------------------------------------------
+  Teks       32,22   67,78   15,06    < 0,001   0,53   Sedang
+  Suara      29,44   55,28   12,84    < 0,001   0,37   Sedang
+  ---------------------------------------------------------------------------
+
+  Tabel 4.9 Ringkasan Log Interaksi
+  ---------------------------------------------------------------------------
+  Indikator                    Teks (Mean ± SD)   Suara (Mean ± SD)
+  ---------------------------------------------------------------------------
+  Durasi eksplorasi (menit)    17,01 ± 1,39       18,15 ± 1,12
+  Jumlah pertanyaan            9,30 ± 1,84        10,03 ± 1,75  (p = 0,064)
+  Waktu respons (detik)        2,51 ± 0,37        3,01 ± 0,41
+  Putar ulang audio (kali)     –                  2,40 ± 1,30
+  Kegagalan sistem             0,13 ± 0,35        0,23 ± 0,43
+  ---------------------------------------------------------------------------
+  - 27 dari 30 responden suara (90%) memakai putar ulang (total 72 kali).
+  - Korelasi Spearman cognitive load × UES-SF: ρ = −0,37; p = 0,003.
+  - Korelasi Spearman cognitive load × putar ulang: ρ = −0,06; p = 0,735.
+  - Korelasi Pearson UES-SF × gain: r = −0,09; p = 0,483.
+
+4.5 PEMBAHASAN
+  RM1 – Cognitive load & user engagement
+    Kelompok suara memiliki cognitive load lebih rendah (median 5,5 vs 7,0;
+    r = 0,36) dan engagement lebih tinggi (3,81 vs 3,56; r = 0,29). Hasil ini
+    sejalan dengan prinsip MODALITAS (Mayer): ketika mata sibuk mengamati
+    objek AR, memindahkan penjelasan ke kanal auditori mengurangi persaingan
+    pada kanal visual (split-attention). Peningkatan engagement terutama
+    terjadi pada Perceived Usability dan Aesthetic Appeal; interaksi suara
+    terasa lebih alami, mirip berbicara dengan pemandu budaya. Cognitive load
+    berkorelasi negatif dengan engagement (ρ = −0,37).
+
+  RM2 – Cultural understanding
+    Kedua kelompok meningkat signifikan, tetapi gain kelompok TEKS lebih
+    tinggi (0,53 vs 0,37; d = 1,15). Ini menunjukkan TRANSIENT INFORMATION
+    EFFECT: informasi suara cepat hilang sehingga istilah budaya yang asing
+    (nama tokoh, Rwa Bhineda, Calonarang, Sidhakarya) lebih sulit diingat
+    dibandingkan teks yang dapat dibaca ulang. Tingginya penggunaan putar
+    ulang audio (90% responden) memperkuat dugaan tersebut.
+
+  Temuan kunci (trade-off)
+    Suara -> lebih ringan & lebih menarik; Teks -> pemahaman lebih baik.
+    Pengalaman yang menarik belum tentu menghasilkan pemahaman yang lebih
+    baik (UES-SF tidak berkorelasi dengan gain, r = −0,09).
+
+4.6 REKOMENDASI DESAIN
+  1. Pemilihan modalitas – Suara sebagai kanal utama selama eksplorasi AR.
+  2. Panjang jawaban – Jawaban suara dibatasi 2–3 kalimat pendek.
+  3. Kontrol pengulangan – Tombol putar ulang wajib tersedia dan mudah
+     dijangkau.
+  4. Teks pendukung – Tampilkan KATA KUNCI/istilah budaya (nama tokoh,
+     konsep) dalam teks singkat meskipun jawaban utama berupa suara.
+  5. Tata letak AR – Panel jawaban semi-transparan di bagian bawah agar
+     tidak menutupi objek 3D.
+
+4.7 KETERBATASAN
+  - Pengukuran pemahaman hanya jangka pendek (langsung setelah sesi).
+  - Hanya satu jenis suara TTS; kualitas bergantung mesin TTS perangkat.
+  - Jawaban AI generatif dapat sedikit bervariasi antar responden.
+  - Uji di lingkungan terkendali, bukan di museum atau pertunjukan.
+
+
+################################################################################
+BAGIAN D. CATATAN UNTUK PENELITI (JANGAN DIMASUKKAN KE SLIDE)
+################################################################################
+
+D.1 Yang sudah disinkronkan
+  Aplikasi -> laporan: 2 kondisi (teks/suara), skala Paas, tombol putar ulang
+  audio + log, block randomization setelah pre-test, manipulation check,
+  data pengalaman AR/chatbot, kriteria usia 18–25, prompt AI (OpenAI GPT-4o mini) memakai seluruh
+  basis pengetahuan dan menolak pertanyaan di luar domain.
+  Laporan -> aplikasi: BAB III (arsitektur, alur data, antarmuka, basis
+  pengetahuan, penanganan kesalahan, implementasi, instrumen) kini
+  menggambarkan aplikasi apa adanya (input lisan + pertanyaan cepat, OpenAI
+  langsung dari aplikasi, penyimpanan lokal + ekspor CSV; tanpa FastAPI/
+  PostgreSQL/pgvector).
+
+D.2 Celah yang MASIH ada di aplikasi (diberi komentar di docx)
+  - Deteksi AR masih disimulasikan (±3 detik setelah kamera aktif) dan
+    model tidak ditambatkan pada permukaan nyata (belum ARCore).
+  - Baru 1 model .glb (TopengTua3d.glb) dan saat ini dipakai untuk Barong
+    Ket; topeng lain memakai visual pengganti.
+  - Pre-test & post-test memakai 12 butir yang sama (diacak), belum bentuk
+    paralel.
+  - Latihan aplikasi dengan objek di luar materi (Tabel 3.15 tahap 5) belum
+    ada mode khususnya.
+
+D.3 Perlu Anda periksa di docx
+  - NIM berbeda: sampul 2582911005 vs pengesahan/orisinalitas 2582911004.
+  - Daftar Pustaka & Lampiran belum ada di dokumen (dirujuk [1]–[34]).
+  - 4 komentar peninjauan (DATA DUMMY, catatan AR, NIM) – hapus setelah
+    ditindaklanjuti.
+
+D.4 File pendukung
+  laporan/data_dummy_penelitian.csv – data dummy 60 responden dengan KOLOM
+  YANG SAMA PERSIS dengan "Salin CSV Ringkasan" di aplikasi (84 kolom).
+  Statistik di Bagian C dihitung dari file ini.
+  assets/demo/sesi_dummy.json – 60 sesi dummy yang sama, LENGKAP dengan log
+  event (dibuat oleh laporan/buat_sesi_demo.py). Di aplikasi: Pengaturan ->
+  Data Penelitian -> ikon tabung (Mode Demo). Dasbor, detail responden,
+  LOG EVENT, dan ekspor CSV memakai data ini; banner "MODE DEMO · DATA DUMMY"
+  selalu tampil. Data asli di perangkat tidak terpengaruh.
+
+================================================================================
+                                   SELESAI
+================================================================================

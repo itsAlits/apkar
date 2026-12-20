@@ -263,7 +263,7 @@ class HomeScreen extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           const Text(
-            'Taksu AR adalah media pelestarian dan edukasi interaktif seni budaya Topeng Tradisional Bali berbasis Augmented Reality (AR) dan Kecerdasan Buatan (Google Gemini AI).\n\n'
+            'Taksu AR adalah media pelestarian dan edukasi interaktif seni budaya Topeng Tradisional Bali berbasis Augmented Reality (AR) dan Kecerdasan Buatan (OpenAI).\n\n'
             'Aplikasi ini memungkinkan siapa saja untuk melihat wujud 3D topeng keramat (seperti Barong, Rangda, Sidhakarya), memutarnya secara 360°, serta berdialog secara verbal (suara pengguna ditranskripsi dan AI menjawab dengan suara asli).',
             style: TextStyle(
               color: Colors.white70,

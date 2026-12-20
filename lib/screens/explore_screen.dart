@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../models/balinese_mask.dart';
 import '../theme/app_theme.dart';
 import '../widgets/model3d_viewer_widget.dart';
@@ -73,7 +74,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
               ),
               const Spacer(),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: AppTheme.surfaceColor,
                   borderRadius: BorderRadius.circular(12),
@@ -177,7 +181,22 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 SizedBox(
                   width: 64,
                   height: 64,
-                  child: mask.hasModel3D
+                  child: !mask.hasModel3D && mask.hasImage
+                      ? Container(
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: AppTheme.primaryColor.withValues(
+                                alpha: 0.5,
+                              ),
+                              width: 1.5,
+                            ),
+                          ),
+                          child: ClipOval(
+                            child: MaskPhoto(mask: mask, fit: BoxFit.cover),
+                          ),
+                        )
+                      : mask.hasModel3D
                       ? ClipRRect(
                           borderRadius: BorderRadius.circular(32),
                           child: Model3DViewerWidget(
@@ -192,7 +211,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
                             shape: BoxShape.circle,
                             color: AppTheme.backgroundColor,
                             border: Border.all(
-                              color: AppTheme.primaryColor.withValues(alpha: 0.5),
+                              color: AppTheme.primaryColor.withValues(
+                                alpha: 0.5,
+                              ),
                               width: 1.5,
                             ),
                           ),
@@ -218,7 +239,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
                               vertical: 2,
                             ),
                             decoration: BoxDecoration(
-                              color: AppTheme.primaryColor.withValues(alpha: 0.15),
+                              color: AppTheme.primaryColor.withValues(
+                                alpha: 0.15,
+                              ),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
@@ -300,7 +323,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
                                 borderRadius: BorderRadius.circular(8),
                               ),
                             ),
-                            icon: const Icon(Icons.view_in_ar, size: 13, color: Colors.black),
+                            icon: const Icon(
+                              Icons.view_in_ar,
+                              size: 13,
+                              color: Colors.black,
+                            ),
                             label: const Text(
                               'Pindai AR',
                               style: TextStyle(
@@ -375,10 +402,16 @@ class _ExploreScreenState extends State<ExploreScreen> {
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           color: AppTheme.backgroundColor,
-                          border: Border.all(color: AppTheme.primaryColor, width: 1.5),
+                          border: Border.all(
+                            color: AppTheme.primaryColor,
+                            width: 1.5,
+                          ),
                         ),
                         child: Center(
-                          child: Text(mask.emoji, style: const TextStyle(fontSize: 24)),
+                          child: Text(
+                            mask.emoji,
+                            style: const TextStyle(fontSize: 24),
+                          ),
                         ),
                       ),
                       const SizedBox(width: 14),
@@ -421,11 +454,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     'Sejarah & Asal-Usul',
                     mask.historicalOrigin,
                   ),
-                  _buildDetailRow(
-                    Icons.park,
-                    'Bahan Pembuatan',
-                    mask.material,
-                  ),
+                  _buildDetailRow(Icons.park, 'Bahan Pembuatan', mask.material),
                   _buildDetailRow(
                     Icons.celebration,
                     'Fungsi Ritual Upacara',
@@ -518,11 +547,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
     );
   }
 
-  Widget _buildDetailRow(
-    IconData icon,
-    String label,
-    String content,
-  ) {
+  Widget _buildDetailRow(IconData icon, String label, String content) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: Row(

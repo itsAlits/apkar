@@ -46,3 +46,6 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# API key OpenAI lokal (dipakai lewat --dart-define-from-file), jangan di-commit
+openai_key.json
